@@ -1,0 +1,29 @@
+name: Daily iPad Air M4 Price Check
+
+on:
+  schedule:
+    # Runs once daily at 16:00 UTC (5:00 PM CET / 8:00 AM PST)
+    - cron: "0 16 * * *"
+  workflow_dispatch: # Allows manual test runs from the Actions tab
+
+jobs:
+  check-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run price checker & send Telegram digest
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          US_TARGET_128: "599"
+          US_TARGET_256: "650"
+          DE_TARGET_128: "649"
+          DE_TARGET_256: "749"
+        run: python tracker.py
