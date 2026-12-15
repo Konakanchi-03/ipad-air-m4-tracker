@@ -57,7 +57,7 @@ FEEDS = [
     {
         "region": "DE",
         "source": "mydealz.de",
-        "url": "https://www.mydealz.de/rss/alle?q=iPad+Air+M4",
+        "url": "https://www.mydealz.de/rss/gruppe/ipad",
         "currency": "€",
     },
 ]
@@ -93,6 +93,7 @@ ACCESSORY_KEYWORDS = (
 PRICE_USD_RE = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)")
 PRICE_EUR_RE = re.compile(r"(\d{1,3}(?:\.\d{3})*(?:,\d{2})?)\s?€")
 TAG_RE = re.compile(r"<[^>]+>")
+PEPPER_NS = "{http://www.pepper.com/rss}"
 
 
 @dataclass
@@ -167,12 +168,23 @@ def is_matching_deal(title: str, desc: str) -> bool:
     combined = f"{title} {desc}".lower()
     if "expired" in combined or "abgelaufen" in combined:
         return False
-    if "ipad air" not in combined or "m4" not in combined:
+    if "ipad air" not in combined:
         return False
-    if any(kw in title.lower() for kw in ACCESSORY_KEYWORDS):
+    # 2026 / 8th Gen iPad Air is the M4 model (DE titles sometimes omit "M4")
+    is_m4 = "m4" in combined or "2026" in combined or "8. gen" in combined or "8.gen" in combined
+    if not is_m4:
+        return False
+    # Exclude older generations explicitly named in the title
+    t_low = title.lower()
+    if any(old in t_low for old in ("(m2", "(m3", " m2 ", " m3 ", "m2,", "m3,")):
+        return False
+    if any(kw in t_low for kw in ACCESSORY_KEYWORDS):
+        return False
+    # Exclude mobile carrier contract bundles
+    if any(kw in t_low for kw in ("allnet", "/monat", "vertrag", "wechselbonus")):
         return False
     # Exclude explicitly 13-inch only deals
-    if ("13\"" in combined or "13-inch" in combined or "13 zoll" in combined or "13\"" in combined) and not (
+    if ("13\"" in combined or "13-inch" in combined or "13 zoll" in combined) and not (
         "11\"" in combined or "11-inch" in combined or "11 zoll" in combined
     ):
         return False
@@ -194,13 +206,22 @@ def parse_rss(xml_text: str, region: str, source: str, currency: str) -> List[De
         if not is_matching_deal(title, desc):
             continue
 
+        merchant_el = item.find(f"{PEPPER_NS}merchant")
+        merchant_price_str = merchant_el.attrib.get("price", "") if merchant_el is not None else ""
+        merchant_name = merchant_el.attrib.get("name", "") if merchant_el is not None else ""
+
         storage = detect_storage(f"{title} {desc}") or "check size"
-        price = parse_price(title, currency) or parse_price(desc, currency)
+        price = (
+            parse_price(merchant_price_str, currency)
+            or parse_price(title, currency)
+            or parse_price(desc, currency)
+        )
+        display_title = f"{title} ({merchant_name})" if merchant_name and merchant_name.lower() not in title.lower() else title
         deals.append(
             Deal(
                 region=region,
                 source=source,
-                title=title,
+                title=display_title,
                 link=link,
                 price=price,
                 currency=currency,

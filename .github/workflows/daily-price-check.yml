@@ -2,8 +2,9 @@ name: Daily iPad Air M4 Price Check
 
 on:
   schedule:
-    # Runs once daily at 16:00 UTC (5:00 PM CET / 8:00 AM PST)
-    - cron: "0 16 * * *"
+    # Off-minute cron avoids top-of-hour GitHub Actions delays/drops
+    # Runs once daily at 16:23 UTC (5:23 PM CET / 8:23 AM PST)
+    - cron: "23 16 * * *"
   workflow_dispatch: # Allows manual test runs from the Actions tab
 
 jobs:
